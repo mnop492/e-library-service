@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: elibrary-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-elibrary}
+      POSTGRES_USER: ${DB_USER:-elibrary_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-elibrary_pass}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-elibrary_user} -d ${DB_NAME:-elibrary}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: elibrary-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-elibrary}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-elibrary_user}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-elibrary_pass}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  pgdata:
